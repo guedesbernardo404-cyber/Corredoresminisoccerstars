@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#83d9ff"><title>Corredores de Mini Soccer Stars</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#83d9ff;font-family:Arial,sans-serif;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;color:white;font-weight:900;font-size:clamp(14px,4vw,20px);text-shadow:0 2px 5px #10263c;pointer-events:none}
+#controls{position:fixed;bottom:16px;left:0;right:0;display:flex;justify-content:space-between;padding:0 18px;pointer-events:none}
+.ctrl{pointer-events:auto;width:62px;height:56px;border-radius:14px;background:#10263caa;color:white;border:2px solid #ffffffaa;font-size:25px;font-weight:bold}
+#center{display:flex;gap:12px}
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#071626aa;padding:16px;text-align:center;overflow:auto}
+.panel{width:min(390px,100%);max-height:94%;overflow:auto;padding:22px 18px;border:2px solid #7ce0ff;border-radius:22px;background:#14263aee;color:white;box-shadow:0 12px 40px #0007}
+h1{color:#7ce0ff;margin:0 0 8px;font-size:clamp(23px,6vw,30px)}p{line-height:1.4;margin:10px 0}.muted{font-size:13px;color:#c9ddeb}
+button.menu{width:100%;border:0;border-radius:13px;background:#ffd43b;color:#17283a;font-size:17px;font-weight:900;padding:12px 10px;margin-top:8px}
+button.green{background:#72df8b}button.blue{background:#45c7ff}button.red{background:#ef6464;color:white}
+.hidden{display:none!important}
+</style></head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><span>⭐ <b id="score">0</b></span><span>🎯 <b id="progress">0 / 1.000</b></span><span>🪙 <b id="coins">0</b></span></div>
+<div id="controls"><button class="ctrl" id="left">◀</button><div id="center"><button class="ctrl" id="slide">⬇</button><button class="ctrl" id="jump">⬆</button></div><button class="ctrl" id="right">▶</button></div>
+<div class="overlay" id="home"><div class="panel"><h1>CORREDORES DE MINI SOCCER STARS</h1><p>Corra pela cidade com seu mini jogador de futebol! Desvie dos obstáculos e pegue moedas.</p><p class="muted">Deslize na tela ou use os botões. Também funciona com as setas do teclado.</p><button class="menu" id="start">JOGAR</button><button class="menu green" id="openModes">MODOS</button><button class="menu blue" id="openChars">PERSONAGENS</button><p class="muted">Versão offline — não precisa de internet.</p></div></div>
+<div class="overlay hidden" id="modes"><div class="panel"><h1>ESCOLHA A DIFICULDADE</h1><p class="muted">Alcance a pontuação para chegar ao campo de futebol!</p>
+<button class="menu green" data-mode="veryeasy">🟢 MODO 100% FÁCIL — 1.000 pontos</button><button class="menu green" data-mode="easy">🟢 MODO FÁCIL — 10.000 pontos</button><button class="menu" data-mode="medium">🟡 MODO MÉDIO — 100.000 pontos</button><button class="menu" style="background:#ef8b45" data-mode="hard">🟠 MODO DIFÍCIL — 1.000.000 pontos</button><button class="menu red" data-mode="impossible">☠️ MODO IMPOSSÍVEL — NUNCA CHEGA AO CAMPO</button><p class="muted" id="modeLabel">Modo selecionado: 100% Fácil</p><button class="menu blue" id="backModes">VOLTAR</button></div></div>
+<div class="overlay hidden" id="characters"><div class="panel"><h1>ESCOLHA SEU JOGADOR</h1><p class="muted">🪙 Suas moedas: <b id="shopCoins">0</b></p><p class="muted">Pegue moedas durante as corridas para desbloquear jogadores!</p>
+<button class="menu" style="background:#ed65b8;color:white" data-char="miguel">⭐ MIGUEL_ — 100 🪙</button><button class="menu" style="background:#28351d;color:white" data-char="pdzin">👑 PDZIN — 100 🪙</button><button class="menu" style="background:#ef3340" data-char="red">🔴 BND — 150 🪙</button><button class="menu" style="background:#253b83;color:white" data-char="black">⚫ CABELO PRETO — GRÁTIS</button><button class="menu" style="background:#f2bd35" data-char="gold">🟡 CABELO AMARELO — 75 🪙</button>
+<p class="muted" id="shopMessage">Cabelo preto está grátis e desbloqueado!</p><p class="muted" id="selectedLabel">Selecionado: Cabelo preto</p><button class="menu blue" id="backChars">VOLTAR</button></div></div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext('2d');
+let W=innerWidth,H=innerHeight,DPR=Math.min(devicePixelRatio||1,2);
+function resize(){W=innerWidth;H=innerHeight;DPR=Math.min(devicePixelRatio||1,2);canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
+let mode='veryeasy',targets={veryeasy:1000,easy:10000,medium:100000,hard:1000000,impossible:Infinity};
+let selected=localStorage.getItem('cms_selectedCharacter')||'black',totalCoins=+(localStorage.getItem('cms_totalCoins')||0);
+let unlocked=JSON.parse(localStorage.getItem('cms_unlockedCharacters')||'["black"]');if(!unlocked.includes('black'))unlocked.push('black');
+let lane=1,score=0,runCoins=0,elapsed=0,speed=1,playing=false,jumpY=0,jumpV=0,slideT=0,spawnT=0,objects=[],finish=false,finishT=0,last=0;
+const laneX=[-.58,0,.58], names={miguel:'MIGUEL_',pdzin:'PDZIN',red:'BND',black:'Cabelo preto',gold:'Cabelo amarelo'},prices={miguel:100,pdzin:100,red:150,black:0,gold:75};
+function save(){localStorage.setItem('cms_selectedCharacter',selected);localStorage.setItem('cms_totalCoins',String(totalCoins));localStorage.setItem('cms_unlockedCharacters',JSON.stringify(unlocked))}
+function hud(){$('score').textContent=score.toLocaleString('pt-BR');$('coins').textContent=runCoins;$('progress').textContent=score.toLocaleString('pt-BR')+' / '+(mode==='impossible'?'∞':targets[mode].toLocaleString('pt-BR'))}
+function show(id){['home','modes','characters'].forEach(x=>$(x).classList.toggle('hidden',x!==id))}
+function refreshShop(){$('shopCoins').textContent=totalCoins;$('selectedLabel').textContent='Selecionado: '+names[selected];document.querySelectorAll('[data-char]').forEach(b=>{let k=b.dataset.char;b.textContent=({miguel:'⭐ MIGUEL_',pdzin:'👑 PDZIN',red:'🔴 BND',black:'⚫ CABELO PRETO',gold:'🟡 CABELO AMARELO'})[k]+' — '+(unlocked.includes(k)?(prices[k]?'DESBLOQUEADO ✓':'GRÁTIS'):(prices[k]+' 🪙'))})}
+function chooseChar(k){if(!unlocked.includes(k)){if(totalCoins<prices[k]){$('shopMessage').textContent='Faltam '+(prices[k]-totalCoins)+' moedas para desbloquear este jogador.';return}totalCoins-=prices[k];unlocked.push(k)}selected=k;save();refreshShop();$('shopMessage').textContent='Personagem selecionado!'}
+function reset(){lane=1;score=0;runCoins=0;elapsed=0;speed=1;jumpY=0;jumpV=0;slideT=0;spawnT=.7;objects=[];finish=false;finishT=0;hud()}
+function start(){reset();playing=true;$('controls').classList.remove('hidden');show('home');$('controls').style.display='flex'}
+function move(d){if(playing)lane=Math.max(0,Math.min(2,lane+d))}
+function jump(){if(playing&&jumpY===0&&slideT<=0)jumpV=7.6}
+function slide(){if(playing&&jumpY===0)slideT=.65}
+$('start').onclick=start;$('openModes').onclick=()=>show('modes');$('openChars').onclick=()=>{refreshShop();show('characters')};$('backModes').onclick=()=>show('home');$('backChars').onclick=()=>show('home');
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;$('modeLabel').textContent='Modo selecionado: '+({veryeasy:'100% Fácil',easy:'Fácil',medium:'Médio',hard:'Difícil',impossible:'Impossível'})[mode];$('progress').textContent='0 / '+(mode==='impossible'?'∞':targets[mode].toLocaleString('pt-BR'));show('home')});
+document.querySelectorAll('[data-char]').forEach(b=>b.onclick=()=>chooseChar(b.dataset.char));
+$('left').onclick=()=>move(-1);$('right').onclick=()=>move(1);$('jump').onclick=jump;$('slide').onclick=slide;
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')move(-1);if(e.key==='ArrowRight'||e.key==='d')move(1);if(e.key==='ArrowUp'||e.key===' ')jump();if(e.key==='ArrowDown')slide()});
+let sx=0,sy=0;canvas.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});canvas.addEventListener('touchend',e=>{let dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>Math.abs(dy))move(dx>0?1:-1);else if(dy< -20)jump();else if(dy>20)slide()},{passive:true});
+function spawn(){let r=Math.random(),type=r<.48?'block':r<.72?'barrier':'coin';objects.push({lane:Math.floor(Math.random()*3),z:0,type,hit:false})}
+function endGame(won=false){playing=false;$('controls').style.display='none';$('controls').classList.add('hidden');$('home').classList.remove('hidden');$('home').querySelector('h1').textContent=won?'VOCÊ CHEGOU AO CAMPO! ⚽':'FIM DE JOGO';$('home').querySelector('p').textContent=won?'Parabéns! Você alcançou '+targets[mode].toLocaleString('pt-BR')+' pontos e chegou ao gramado!':'Pontuação: '+score.toLocaleString('pt-BR')+' • Moedas: '+runCoins;$('home').querySelectorAll('p')[1].textContent='Pontuação: '+score.toLocaleString('pt-BR')+' • Moedas: '+runCoins;$('start').textContent='JOGAR NOVAMENTE'}
+function rounded(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function drawPlayer(x,y){let s=slideT>0?.68:1, body=selected==='miguel'?'#ed65b8':selected==='pdzin'?'#111':selected==='red'?'#e51b36':'#071b55',hair=selected==='gold'?'#f2bd35':selected==='red'?'#f20b18':selected==='miguel'?'#f2d34b':selected==='pdzin'?'#283016':'#171322';
+ctx.save();ctx.translate(x,y);ctx.scale(1,s);
+rounded(-17,-53-jumpY*8,34,35,6,body);rounded(-13,-78-jumpY*8,26,25,5,'#e9b58b');rounded(-15,-84-jumpY*8,30,10,4,hair);
+if(selected==='pdzin'){ctx.fillStyle='#ffd51f';ctx.beginPath();ctx.moveTo(-14,-83);ctx.lineTo(-10,-96);ctx.lineTo(-4,-85);ctx.lineTo(2,-98);ctx.lineTo(7,-85);ctx.lineTo(13,-94);ctx.lineTo(15,-83);ctx.fill()}
+rounded(-12,-47,9,24,3,'#101820');rounded(3,-47,9,24,3,'#101820');rounded(-14,-25,12,7,3,'#f4f4f4');rounded(2,-25,12,7,3,'#f4f4f4');
+ctx.strokeStyle='#e9b58b';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(-15,-47);ctx.lineTo(-23,-28+Math.sin(elapsed*12)*4);ctx.moveTo(15,-47);ctx.lineTo(23,-28-Math.sin(elapsed*12)*4);ctx.stroke();
+ctx.fillStyle='#171322';ctx.fillRect(-8,-69,5,5);ctx.fillRect(4,-69,5,5);ctx.restore()}
+function draw(){ctx.clearRect(0,0,W,H);let horizon=H*.27,base=H*.93;let sky=ctx.createLinearGradient(0,0,0,horizon);sky.addColorStop(0,'#65c9fa');sky.addColorStop(1,'#d2f4ff');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ctx.fillStyle='#4eaa55';ctx.fillRect(0,horizon,W,H-horizon);
+ctx.fillStyle='#454b55';ctx.beginPath();ctx.moveTo(W*.39,horizon);ctx.lineTo(W*.61,horizon);ctx.lineTo(W*.99,base);ctx.lineTo(W*.01,base);ctx.closePath();ctx.fill();
+ctx.strokeStyle='#f4f1df';ctx.lineWidth=2;for(let i of [-1,1]){ctx.beginPath();ctx.moveTo(W*.5+i*W*.025,horizon);ctx.lineTo(W*.5+i*W*.17,base);ctx.stroke()}
+for(let i=0;i<12;i++){let z=(i/12+(elapsed*.18)%1)%1, y=horizon+z*z*(base-horizon), w=3+z*14;ctx.fillStyle='#f5d34b';ctx.fillRect(W*.5-w/2,y,w,Math.max(2,z*8))}
+for(let side of [-1,1])for(let i=0;i<8;i++){let z=(i/8+(elapsed*.09)%1)%1,y=horizon+z*z*(base-horizon),x=W*.5+side*(W*.12+z*W*.48),bw=10+z*35,bh=20+z*100;ctx.fillStyle=['#9aa9b7','#8797a8','#c0a88d','#71879b'][i%4];ctx.fillRect(x-bw/2,y-bh,bw,bh);ctx.fillStyle='#ffe6a3';for(let wy=0;wy<3;wy++)ctx.fillRect(x-bw*.25,y-bh+wy*bh*.25,3+z*3,5+z*5)}
+objects.forEach(o=>{let z=o.z,y=horizon+z*z*(base-horizon),x=W*.5+laneX[o.lane]*W*.29*z,scale=.25+z*1.05;if(o.type==='coin'){ctx.save();ctx.translate(x,y-30*scale);ctx.scale(scale,scale);ctx.fillStyle='#ffd22e';ctx.beginPath();ctx.arc(0,0,13,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff0a0';ctx.lineWidth=4;ctx.stroke();ctx.restore()}else if(o.type==='block'){rounded(x-22*scale,y-52*scale,44*scale,52*scale,5*scale,'#e94b4b');rounded(x-23*scale,y-34*scale,46*scale,8*scale,2*scale,'white')}else{rounded(x-27*scale,y-45*scale,54*scale,9*scale,3*scale,'#f4a62a');rounded(x-25*scale,y-45*scale,7*scale,44*scale,2*scale,'#242a35');rounded(x+18*scale,y-45*scale,7*scale,44*scale,2*scale,'#242a35')}})
+let px=W*.5+laneX[lane]*W*.29,py=H*.87;drawPlayer(px,py);
+if(finish){ctx.fillStyle='#fff';ctx.font='bold 24px Arial';ctx.textAlign='center';ctx.fillText('⚽ CAMPO DE FUTEBOL! ⚽',W/2,H*.42)}
+}
+function frame(t){let dt=Math.min((t-last)/1000||0,.04);last=t;if(playing){elapsed+=dt;score=Math.floor(elapsed*10);speed=Math.min(1.45,1+elapsed*.012);spawnT-=dt;if(spawnT<=0){spawn();spawnT=Math.max(.65,1.25-(speed-1)*.5)+Math.random()*.35}if(mode!=='impossible'&&score>=targets[mode]){score=targets[mode];finish=true;finishT+=dt;if(finishT>1.2){hud();endGame(true)}}if(jumpV){jumpY+=jumpV*dt;jumpV-=19*dt;if(jumpY<=0){jumpY=0;jumpV=0}}if(slideT>0)slideT-=dt;
+for(let i=objects.length-1;i>=0;i--){let o=objects[i];o.z+=dt*.55*speed;if(o.z>.84&&o.z<.96&&o.lane===lane&&!o.hit){if(o.type==='coin'){runCoins++;totalCoins++;save();o.hit=true;objects.splice(i,1);continue}else if(o.type==='block'&&jumpY<7||o.type==='barrier'&&slideT<=0){hud();endGame(false);break}else o.hit=true}if(o.z>1.15)objects.splice(i,1)}hud()}draw();requestAnimationFrame(frame)}
+refreshShop();hud();$('controls').style.display='none';requestAnimationFrame(frame);
+})();
+</script></body></html>

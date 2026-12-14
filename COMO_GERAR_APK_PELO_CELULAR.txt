@@ -1,0 +1,22 @@
+MINI SOCCER STARS — COMPILAÇÃO NA NUVEM PELO CELULAR
+
+Este pacote inclui um fluxo do GitHub Actions para compilar o APK sem instalar Android Studio no celular.
+
+PASSOS:
+1. Entre em https://github.com e crie uma conta ou faça login.
+2. Toque em + e escolha New repository.
+3. Dê um nome, por exemplo MiniSoccerStars, marque Public (mais simples para começar) e crie o repositório.
+4. No repositório, use Add file > Upload files.
+5. Extraia este ZIP no celular e envie TODOS os arquivos e pastas que estão dentro dele, inclusive a pasta oculta .github.
+   Se o gerenciador de arquivos não mostrar .github, habilite "mostrar arquivos ocultos".
+6. Toque em Commit changes.
+7. Abra a aba Actions do repositório. Se aparecer uma confirmação para habilitar workflows, confirme.
+8. Abra "Gerar APK Android" e aguarde a execução terminar com marca verde.
+9. Entre na execução concluída, desça até Artifacts e baixe "MiniSoccerStars-APK".
+10. Abra o ZIP baixado, extraia app-debug.apk e toque nele para instalar. Se o Android pedir, permita instalar apps dessa fonte.
+
+OBSERVAÇÕES:
+- A compilação ocorre nos servidores do GitHub; não precisa de Android Studio no telefone.
+- O APK gerado é de teste (debug), suficiente para instalar e testar no seu aparelho.
+- O arquivo APK não está pronto dentro deste pacote; ele será criado pelo workflow depois do envio ao GitHub.
+- Não compartilhe senhas ou códigos de acesso com ninguém.

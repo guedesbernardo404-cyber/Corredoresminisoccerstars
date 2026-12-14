@@ -1,0 +1,13 @@
+MINI SOCCER STARS — VERSÃO OFFLINE
+
+O jogo foi refeito em Canvas 2D e não carrega bibliotecas, fontes, imagens ou scripts da internet.
+A corrida, os controles, os obstáculos, moedas, personagens, modos e progresso salvo funcionam localmente.
+O aplicativo Android usa WebView e mantém os dados com armazenamento local.
+
+GERAR O APK:
+1. Abra esta pasta no Android Studio.
+2. Aguarde a sincronização do Gradle e a instalação do Android SDK solicitada.
+3. Use Build > Build Bundle(s) / APK(s) > Build APK(s).
+4. O APK de teste será criado em app/build/outputs/apk/debug/app-debug.apk.
+
+Este ambiente não tem Android SDK/Gradle instalados, então entrego o projeto pronto para compilação, não um APK já compilado.
